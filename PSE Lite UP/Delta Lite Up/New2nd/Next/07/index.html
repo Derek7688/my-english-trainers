@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Next 7강 2교시 | Question Drill</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800;900&display=swap');
+.hidden{display:none!important}
+body{font-family:'Pretendard',sans-serif;touch-action:manipulation}
+.card-container{min-height:390px;display:flex;flex-direction:column;justify-content:center}
+.banner-inner{transition:all .5s ease}
+#progress-container{cursor:pointer;touch-action:none}
+#timer-gauge-bar{transition:width 50ms linear}
+.mode-btn-active{background:#0f172a!important;color:#fff!important;border-color:#0f172a!important}
+.auto-active{background:#f97316!important;color:#fff!important;border-color:#f97316!important}
+.answer-hidden{visibility:hidden;opacity:0;transform:translateY(12px);pointer-events:none}
+.answer-visible{visibility:visible;opacity:1;transform:translateY(0)}
+#control-panel{min-height:64px}
+.nav-control{height:56px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.hide-control{width:92px;flex:0 0 92px;transition:opacity .18s ease,background-color .18s ease,color .18s ease}
+.hide-control.is-unavailable{opacity:.35;cursor:default}
+.hide-control.is-available{opacity:1}
+</style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col items-center justify-start p-4">
+
+<template id="banner-template">
+  <div class="promo-banner bg-white border border-blue-50 p-4 rounded-[2.2rem] mb-6 cursor-pointer shadow-lg transition-all active:scale-95 w-full max-w-sm mx-auto" onclick="window.open('https://www.pse-learning.co.kr/course/course_list.jsp?cid=120849','_blank')">
+    <div class="banner-inner flex items-center gap-4">
+      <div class="banner-icon w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-xl shadow-blue-200 shadow-lg text-white font-bold">🔥</div>
+      <div class="flex-1 overflow-hidden h-10 flex flex-col justify-center text-left">
+        <h3 class="banner-title font-black text-slate-800 text-[14px] tracking-tight leading-tight">하루 1분 투자! 실전 패턴 Pop!</h3>
+        <p class="text-blue-600 font-bold text-[9px] uppercase tracking-widest mt-0.5">수강 신청하고 영어 실력 Pop! →</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<div id="setup-screen" class="bg-white p-7 sm:p-8 rounded-[2.5rem] shadow-2xl max-w-sm w-full border border-slate-100 my-auto text-center">
+  <h1 class="text-2xl font-black text-slate-800 mb-5">Next 7강 2교시</h1>
+  <p class="text-slate-500 text-xs leading-relaxed mb-5">한국어 문장을 보고 영어로 말한 뒤 정답을 확인하세요.<br>핵심 문장 30개 또는 응용 문장 60개를 연습할 수 있습니다.</p>
+  <div id="setup-banner-area"></div>
+  <div class="mb-5 px-1 text-left">
+    <p class="text-slate-700 font-bold text-sm mb-3">연습할 문장 선택</p>
+    <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+      <button id="tab-core" onclick="selectContentMode('core')" class="py-3 rounded-xl font-black text-xs transition-all mode-btn-active shadow-sm">📘 핵심 문장 30개</button>
+      <button id="tab-applied" onclick="selectContentMode('applied')" class="py-3 rounded-xl font-bold text-xs text-slate-500 transition-all">🔄 응용 문장 60개</button>
+    </div>
+  </div>
+  <div class="mb-6 px-1 text-left">
+    <p class="text-slate-700 font-bold text-sm mb-3">출제 순서 선택</p>
+    <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+      <button id="tab-ordered" onclick="selectOrderMode('ordered')" class="py-3 rounded-xl font-black text-xs transition-all mode-btn-active shadow-sm">🔢 순서대로</button>
+      <button id="tab-random" onclick="selectOrderMode('random')" class="py-3 rounded-xl font-bold text-xs text-slate-500 transition-all">🎲 랜덤</button>
+    </div>
+    <p id="mode-desc" class="text-[11px] font-semibold text-slate-400 mt-2 px-1">핵심 문장 30개를 1번부터 순서대로 연습합니다.</p>
+  </div>
+  <div class="mb-6">
+    <button id="auto-mode-btn" onclick="toggleAutoMode()" class="w-full py-4 rounded-2xl border-2 border-slate-100 font-bold text-slate-600 flex items-center justify-center gap-2 transition-all"><span id="auto-icon">⚪</span> 자동 재생 OFF</button>
+    <p class="text-[10px] text-slate-400 mt-2">자동 재생은 생각 시간 후 정답을 보여주고 다음 문제로 넘어갑니다.</p>
+  </div>
+  <button onclick="startStudy()" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-bold text-lg shadow-xl active:scale-95 transition-all">연습 시작하기</button>
+</div>
+
+<div id="study-screen" class="hidden w-full max-w-lg text-slate-900 mx-auto">
+  <div class="flex justify-between items-center mb-4 px-2">
+    <button onclick="location.reload()" class="p-2 hover:bg-slate-200 rounded-full text-slate-400" aria-label="처음으로">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
+    </button>
+    <div id="active-lesson-name" class="text-slate-400 font-black text-xs tracking-widest uppercase text-center flex-1">NEXT · FUTURE THERE DRILL</div>
+    <div class="w-10"></div>
+  </div>
+  <div id="prev-item-box" class="w-full px-8 mb-2 flex flex-col items-center justify-center text-center opacity-0 min-h-12">
+    <p id="prev-kr" class="text-xs font-bold text-slate-400 truncate w-full"></p>
+    <p id="prev-en" class="text-xs font-black text-blue-300 truncate w-full"></p>
+  </div>
+  <div class="bg-white p-8 sm:p-10 rounded-[3rem] shadow-2xl card-container text-center mb-5 border border-slate-50 relative overflow-hidden">
+    <div id="timer-gauge-container" class="absolute top-0 left-0 right-0 h-1.5 bg-slate-100 hidden overflow-hidden"><div id="timer-gauge-bar" class="h-full bg-orange-500 w-full"></div></div>
+    <div class="absolute top-6 left-7 right-7 flex justify-between items-center">
+      <span id="sentence-number" class="bg-slate-100 text-slate-400 px-3 py-1 rounded-lg text-[10px] font-black">001</span>
+      <div class="flex items-center gap-2">
+        <span id="badge-playmode" class="text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">핵심 · 순서</span>
+        <button onclick="switchModeInGame()" id="mode-switch-btn" class="text-slate-300 font-bold text-[10px] underline">자동 전환</button>
+        <div id="mode-status" class="text-[9px] font-black px-2 py-0.5 rounded-full bg-slate-50 text-slate-300">수동</div>
+      </div>
+    </div>
+    <div id="kr-box" class="text-2xl sm:text-3xl font-bold text-slate-800 leading-relaxed mb-2 break-keep px-2"></div>
+    <p id="modal-hint" class="text-[11px] font-semibold text-slate-400 mb-7"></p>
+    <div id="en-box" class="answer-hidden transition-all duration-500 w-full text-center">
+      <div class="h-px bg-slate-100 w-16 mx-auto mb-6"></div>
+      <p id="en-text" class="text-xl sm:text-2xl font-black text-blue-600 leading-snug break-keep px-2"></p>
+      <p id="answer-note" class="text-[10px] text-slate-300 mt-4">모범 답안 · 먼저 직접 말해 보세요</p>
+    </div>
+    <div id="finish-ui" class="hidden absolute inset-0 bg-white z-50 flex flex-col items-center justify-center p-6 text-center rounded-[3rem]">
+      <p class="text-4xl mb-4">🎉</p>
+      <h2 class="text-2xl font-black mb-2 text-slate-800">연습 완료!</h2>
+      <p id="finish-summary" class="text-sm text-slate-500 mb-5">드릴을 모두 마쳤습니다.</p>
+      <div id="finish-banner-area" class="w-full"></div>
+      <button id="cal-confirm-btn" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold shadow-lg mb-2">복습 알림 예약하기</button>
+      <button onclick="location.reload()" class="text-slate-400 text-sm font-bold py-2">처음으로 돌아가기</button>
+    </div>
+  </div>
+  <div id="study-banner-area"></div>
+  <div id="control-panel" class="flex gap-2 mb-5 items-center">
+    <button onclick="prevStep()" id="prev-btn" class="nav-control w-12 shrink-0 bg-white border border-slate-200 text-slate-500 rounded-2xl font-bold text-xl shadow-sm" aria-label="이전 문제" title="이전 문제">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+    </button>
+    <button onclick="handleAction()" id="main-btn" class="nav-control flex-1 min-w-0 bg-slate-900 text-white rounded-2xl font-bold text-base shadow-lg active:scale-[.98] transition-transform">정답 확인</button>
+    <button onclick="hideAnswer()" id="hide-answer-btn" class="nav-control hide-control is-unavailable bg-white border border-slate-200 text-slate-500 rounded-2xl font-bold text-xs" aria-label="정답 숨기기" aria-disabled="true" title="정답 숨기기">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.7 10.7 0 0121 12a10.7 10.7 0 00-3.2 4.8"/></svg><span>숨기기</span>
+    </button>
+  </div>
+  <div id="progress-container" class="h-4 flex items-center w-full mb-2"><div class="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden pointer-events-none"><div id="progress-bar" class="h-full bg-orange-500 transition-all duration-300" style="width:0%"></div></div></div>
+  <p id="progress-text" class="text-center text-slate-400 text-[9px] font-bold uppercase tracking-widest pb-6 pointer-events-none">Step 1 / 30</p>
+</div>
+
+<script>
+const coreData = [
+  {
+    "num": "001",
+    "kr": "뭐 주문할 거야?",
+    "en": "What will you order?",
+    "hint": "will"
+  },
+  {
+    "num": "002",
+    "kr": "여행 갈 때 뭐 챙겨 갈 거야?",
+    "en": "What will you pack for the trip?",
+    "hint": "will"
+  },
+  {
+    "num": "003",
+    "kr": "파티에 뭐 가져갈 거야?",
+    "en": "What will you bring to the party?",
+    "hint": "will"
+  },
+  {
+    "num": "004",
+    "kr": "내일 뭐 입을 거야?",
+    "en": "What will you wear tomorrow?",
+    "hint": "will"
+  },
+  {
+    "num": "005",
+    "kr": "오늘 밤에 뭐 볼 거야?",
+    "en": "What will you watch tonight?",
+    "hint": "will"
+  },
+  {
+    "num": "006",
+    "kr": "뭐 고를 거야?",
+    "en": "What will you choose?",
+    "hint": "will"
+  },
+  {
+    "num": "007",
+    "kr": "누구한테 먼저 전화할 거야?",
+    "en": "Who will you call first?",
+    "hint": "will"
+  },
+  {
+    "num": "008",
+    "kr": "점심으로 뭐 먹을 거야?",
+    "en": "What will you eat for lunch?",
+    "hint": "will"
+  },
+  {
+    "num": "009",
+    "kr": "거기서 뭐 살 거야?",
+    "en": "What will you buy there?",
+    "hint": "will"
+  },
+  {
+    "num": "010",
+    "kr": "누구 초대할 거야?",
+    "en": "Who will you invite?",
+    "hint": "will"
+  },
+  {
+    "num": "011",
+    "kr": "그거 누구한테 보낼 거야?",
+    "en": "Who will you send it to?",
+    "hint": "will"
+  },
+  {
+    "num": "012",
+    "kr": "누구한테 물어볼 거야?",
+    "en": "Who will you ask?",
+    "hint": "will"
+  },
+  {
+    "num": "013",
+    "kr": "누구랑 갈 거야?",
+    "en": "Who will you go with?",
+    "hint": "will"
+  },
+  {
+    "num": "014",
+    "kr": "퇴근하고 뭐 할 거야?",
+    "en": "What will you do after work?",
+    "hint": "will"
+  },
+  {
+    "num": "015",
+    "kr": "누구 옆에 앉을 거야?",
+    "en": "Who will you sit next to?",
+    "hint": "will"
+  },
+  {
+    "num": "016",
+    "kr": "뭐 요리할 거야?",
+    "en": "What are you going to cook?",
+    "hint": "be going to"
+  },
+  {
+    "num": "017",
+    "kr": "뭐 그릴 거야?",
+    "en": "What are you going to draw?",
+    "hint": "be going to"
+  },
+  {
+    "num": "018",
+    "kr": "뭐 팔 거야?",
+    "en": "What are you going to sell?",
+    "hint": "be going to"
+  },
+  {
+    "num": "019",
+    "kr": "뭐 마실 거야?",
+    "en": "What are you going to drink?",
+    "hint": "be going to"
+  },
+  {
+    "num": "020",
+    "kr": "뭐 배울 거야?",
+    "en": "What are you going to learn?",
+    "hint": "be going to"
+  },
+  {
+    "num": "021",
+    "kr": "뭐 버릴 거야?",
+    "en": "What are you going to throw away?",
+    "hint": "be going to"
+  },
+  {
+    "num": "022",
+    "kr": "뭐 빌릴 거야?",
+    "en": "What are you going to borrow?",
+    "hint": "be going to"
+  },
+  {
+    "num": "023",
+    "kr": "뭐 심을 거야?",
+    "en": "What are you going to plant?",
+    "hint": "be going to"
+  },
+  {
+    "num": "024",
+    "kr": "누구랑 얘기할 거야?",
+    "en": "Who are you going to talk to?",
+    "hint": "be going to"
+  },
+  {
+    "num": "025",
+    "kr": "누구 기다릴 거야?",
+    "en": "Who are you going to wait for?",
+    "hint": "be going to"
+  },
+  {
+    "num": "026",
+    "kr": "누구 만날 거야?",
+    "en": "Who are you going to meet?",
+    "hint": "be going to"
+  },
+  {
+    "num": "027",
+    "kr": "누구한테 문자 보낼 거야?",
+    "en": "Who are you going to text?",
+    "hint": "be going to"
+  },
+  {
+    "num": "028",
+    "kr": "누구 도와줄 거야?",
+    "en": "Who are you going to help?",
+    "hint": "be going to"
+  },
+  {
+    "num": "029",
+    "kr": "누구랑 상담할 거야?",
+    "en": "Who are you going to consult?",
+    "hint": "be going to"
+  },
+  {
+    "num": "030",
+    "kr": "누구 데리러 갈 거야?",
+    "en": "Who are you going to pick up?",
+    "hint": "be going to"
+  }
+];
+const appliedData = [
+  {
+    "num": "001-1",
+    "kr": "걔(여자)는 뭐 주문할까?",
+    "en": "What will she order?",
+    "hint": "will",
+    "coreEn": "What will you order?",
+    "coreKr": "뭐 주문할 거야?",
+    "coreNum": "001"
+  },
+  {
+    "num": "001-2",
+    "kr": "여기서 뭐 주문할 거야?",
+    "en": "What will you order here?",
+    "hint": "will",
+    "coreEn": "What will you order?",
+    "coreKr": "뭐 주문할 거야?",
+    "coreNum": "001"
+  },
+  {
+    "num": "002-1",
+    "kr": "걔(남자)는 여행 갈 때 뭐 챙겨 갈까?",
+    "en": "What will he pack for the trip?",
+    "hint": "will",
+    "coreEn": "What will you pack for the trip?",
+    "coreKr": "여행 갈 때 뭐 챙겨 갈 거야?",
+    "coreNum": "002"
+  },
+  {
+    "num": "002-2",
+    "kr": "캠핑 갈 때 뭐 챙겨 갈 거야?",
+    "en": "What will you pack for camping?",
+    "hint": "will",
+    "coreEn": "What will you pack for the trip?",
+    "coreKr": "여행 갈 때 뭐 챙겨 갈 거야?",
+    "coreNum": "002"
+  },
+  {
+    "num": "003-1",
+    "kr": "걔네들은 파티에 뭐 가져갈까?",
+    "en": "What will they bring to the party?",
+    "hint": "will",
+    "coreEn": "What will you bring to the party?",
+    "coreKr": "파티에 뭐 가져갈 거야?",
+    "coreNum": "003"
+  },
+  {
+    "num": "003-2",
+    "kr": "저녁 모임에 뭐 가져갈 거야?",
+    "en": "What will you bring to dinner?",
+    "hint": "will",
+    "coreEn": "What will you bring to the party?",
+    "coreKr": "파티에 뭐 가져갈 거야?",
+    "coreNum": "003"
+  },
+  {
+    "num": "004-1",
+    "kr": "걔(여자)는 내일 뭐 입을까?",
+    "en": "What will she wear tomorrow?",
+    "hint": "will",
+    "coreEn": "What will you wear tomorrow?",
+    "coreKr": "내일 뭐 입을 거야?",
+    "coreNum": "004"
+  },
+  {
+    "num": "004-2",
+    "kr": "결혼식에 뭐 입고 갈 거야?",
+    "en": "What will you wear to the wedding?",
+    "hint": "will",
+    "coreEn": "What will you wear tomorrow?",
+    "coreKr": "내일 뭐 입을 거야?",
+    "coreNum": "004"
+  },
+  {
+    "num": "005-1",
+    "kr": "걔(남자)는 오늘 밤에 뭐 볼까?",
+    "en": "What will he watch tonight?",
+    "hint": "will",
+    "coreEn": "What will you watch tonight?",
+    "coreKr": "오늘 밤에 뭐 볼 거야?",
+    "coreNum": "005"
+  },
+  {
+    "num": "005-2",
+    "kr": "퇴근하고 뭐 볼 거야?",
+    "en": "What will you watch after work?",
+    "hint": "will",
+    "coreEn": "What will you watch tonight?",
+    "coreKr": "오늘 밤에 뭐 볼 거야?",
+    "coreNum": "005"
+  },
+  {
+    "num": "006-1",
+    "kr": "걔네들은 뭐 고를까?",
+    "en": "What will they choose?",
+    "hint": "will",
+    "coreEn": "What will you choose?",
+    "coreKr": "뭐 고를 거야?",
+    "coreNum": "006"
+  },
+  {
+    "num": "006-2",
+    "kr": "여기서 뭐 고를 거야?",
+    "en": "What will you choose here?",
+    "hint": "will",
+    "coreEn": "What will you choose?",
+    "coreKr": "뭐 고를 거야?",
+    "coreNum": "006"
+  },
+  {
+    "num": "007-1",
+    "kr": "걔(여자)는 누구한테 먼저 전화할까?",
+    "en": "Who will she call first?",
+    "hint": "will",
+    "coreEn": "Who will you call first?",
+    "coreKr": "누구한테 먼저 전화할 거야?",
+    "coreNum": "007"
+  },
+  {
+    "num": "007-2",
+    "kr": "오늘 밤에 누구한테 전화할 거야?",
+    "en": "Who will you call tonight?",
+    "hint": "will",
+    "coreEn": "Who will you call first?",
+    "coreKr": "누구한테 먼저 전화할 거야?",
+    "coreNum": "007"
+  },
+  {
+    "num": "008-1",
+    "kr": "걔(남자)는 점심으로 뭐 먹을까?",
+    "en": "What will he eat for lunch?",
+    "hint": "will",
+    "coreEn": "What will you eat for lunch?",
+    "coreKr": "점심으로 뭐 먹을 거야?",
+    "coreNum": "008"
+  },
+  {
+    "num": "008-2",
+    "kr": "저녁으로 뭐 먹을 거야?",
+    "en": "What will you eat for dinner?",
+    "hint": "will",
+    "coreEn": "What will you eat for lunch?",
+    "coreKr": "점심으로 뭐 먹을 거야?",
+    "coreNum": "008"
+  },
+  {
+    "num": "009-1",
+    "kr": "걔네들은 거기서 뭐 살까?",
+    "en": "What will they buy there?",
+    "hint": "will",
+    "coreEn": "What will you buy there?",
+    "coreKr": "거기서 뭐 살 거야?",
+    "coreNum": "009"
+  },
+  {
+    "num": "009-2",
+    "kr": "마트에서 뭐 살 거야?",
+    "en": "What will you buy at the supermarket?",
+    "hint": "will",
+    "coreEn": "What will you buy there?",
+    "coreKr": "거기서 뭐 살 거야?",
+    "coreNum": "009"
+  },
+  {
+    "num": "010-1",
+    "kr": "걔(여자)는 누구 초대할까?",
+    "en": "Who will she invite?",
+    "hint": "will",
+    "coreEn": "Who will you invite?",
+    "coreKr": "누구 초대할 거야?",
+    "coreNum": "010"
+  },
+  {
+    "num": "010-2",
+    "kr": "파티에 누구 초대할 거야?",
+    "en": "Who will you invite to the party?",
+    "hint": "will",
+    "coreEn": "Who will you invite?",
+    "coreKr": "누구 초대할 거야?",
+    "coreNum": "010"
+  },
+  {
+    "num": "011-1",
+    "kr": "걔(남자)는 그거 누구한테 보낼까?",
+    "en": "Who will he send it to?",
+    "hint": "will",
+    "coreEn": "Who will you send it to?",
+    "coreKr": "그거 누구한테 보낼 거야?",
+    "coreNum": "011"
+  },
+  {
+    "num": "011-2",
+    "kr": "이 사진 누구한테 보낼 거야?",
+    "en": "Who will you send this photo to?",
+    "hint": "will",
+    "coreEn": "Who will you send it to?",
+    "coreKr": "그거 누구한테 보낼 거야?",
+    "coreNum": "011"
+  },
+  {
+    "num": "012-1",
+    "kr": "걔네들은 누구한테 물어볼까?",
+    "en": "Who will they ask?",
+    "hint": "will",
+    "coreEn": "Who will you ask?",
+    "coreKr": "누구한테 물어볼 거야?",
+    "coreNum": "012"
+  },
+  {
+    "num": "012-2",
+    "kr": "누구한테 먼저 물어볼 거야?",
+    "en": "Who will you ask first?",
+    "hint": "will",
+    "coreEn": "Who will you ask?",
+    "coreKr": "누구한테 물어볼 거야?",
+    "coreNum": "012"
+  },
+  {
+    "num": "013-1",
+    "kr": "걔(여자)는 누구랑 갈까?",
+    "en": "Who will she go with?",
+    "hint": "will",
+    "coreEn": "Who will you go with?",
+    "coreKr": "누구랑 갈 거야?",
+    "coreNum": "013"
+  },
+  {
+    "num": "013-2",
+    "kr": "누구랑 콘서트에 갈 거야?",
+    "en": "Who will you go to the concert with?",
+    "hint": "will",
+    "coreEn": "Who will you go with?",
+    "coreKr": "누구랑 갈 거야?",
+    "coreNum": "013"
+  },
+  {
+    "num": "014-1",
+    "kr": "걔(남자)는 퇴근하고 뭐 할까?",
+    "en": "What will he do after work?",
+    "hint": "will",
+    "coreEn": "What will you do after work?",
+    "coreKr": "퇴근하고 뭐 할 거야?",
+    "coreNum": "014"
+  },
+  {
+    "num": "014-2",
+    "kr": "주말에 뭐 할 거야?",
+    "en": "What will you do this weekend?",
+    "hint": "will",
+    "coreEn": "What will you do after work?",
+    "coreKr": "퇴근하고 뭐 할 거야?",
+    "coreNum": "014"
+  },
+  {
+    "num": "015-1",
+    "kr": "걔네들은 누구 옆에 앉을까?",
+    "en": "Who will they sit next to?",
+    "hint": "will",
+    "coreEn": "Who will you sit next to?",
+    "coreKr": "누구 옆에 앉을 거야?",
+    "coreNum": "015"
+  },
+  {
+    "num": "015-2",
+    "kr": "버스에서 누구 옆에 앉을 거야?",
+    "en": "Who will you sit next to on the bus?",
+    "hint": "will",
+    "coreEn": "Who will you sit next to?",
+    "coreKr": "누구 옆에 앉을 거야?",
+    "coreNum": "015"
+  },
+  {
+    "num": "016-1",
+    "kr": "걔(여자)는 뭐 요리할 거래?",
+    "en": "What is she going to cook?",
+    "hint": "be going to",
+    "coreEn": "What are you going to cook?",
+    "coreKr": "뭐 요리할 거야?",
+    "coreNum": "016"
+  },
+  {
+    "num": "016-2",
+    "kr": "저녁으로 뭐 요리할 거야?",
+    "en": "What are you going to cook for dinner?",
+    "hint": "be going to",
+    "coreEn": "What are you going to cook?",
+    "coreKr": "뭐 요리할 거야?",
+    "coreNum": "016"
+  },
+  {
+    "num": "017-1",
+    "kr": "걔(남자)는 뭐 그릴 거래?",
+    "en": "What is he going to draw?",
+    "hint": "be going to",
+    "coreEn": "What are you going to draw?",
+    "coreKr": "뭐 그릴 거야?",
+    "coreNum": "017"
+  },
+  {
+    "num": "017-2",
+    "kr": "여기에 뭐 그릴 거야?",
+    "en": "What are you going to draw here?",
+    "hint": "be going to",
+    "coreEn": "What are you going to draw?",
+    "coreKr": "뭐 그릴 거야?",
+    "coreNum": "017"
+  },
+  {
+    "num": "018-1",
+    "kr": "걔네들은 뭐 팔 거래?",
+    "en": "What are they going to sell?",
+    "hint": "be going to",
+    "coreEn": "What are you going to sell?",
+    "coreKr": "뭐 팔 거야?",
+    "coreNum": "018"
+  },
+  {
+    "num": "018-2",
+    "kr": "온라인으로 뭐 팔 거야?",
+    "en": "What are you going to sell online?",
+    "hint": "be going to",
+    "coreEn": "What are you going to sell?",
+    "coreKr": "뭐 팔 거야?",
+    "coreNum": "018"
+  },
+  {
+    "num": "019-1",
+    "kr": "걔(여자)는 뭐 마실 거래?",
+    "en": "What is she going to drink?",
+    "hint": "be going to",
+    "coreEn": "What are you going to drink?",
+    "coreKr": "뭐 마실 거야?",
+    "coreNum": "019"
+  },
+  {
+    "num": "019-2",
+    "kr": "아침에 뭐 마실 거야?",
+    "en": "What are you going to drink in the morning?",
+    "hint": "be going to",
+    "coreEn": "What are you going to drink?",
+    "coreKr": "뭐 마실 거야?",
+    "coreNum": "019"
+  },
+  {
+    "num": "020-1",
+    "kr": "걔(남자)는 뭐 배울 거래?",
+    "en": "What is he going to learn?",
+    "hint": "be going to",
+    "coreEn": "What are you going to learn?",
+    "coreKr": "뭐 배울 거야?",
+    "coreNum": "020"
+  },
+  {
+    "num": "020-2",
+    "kr": "다음 달에 뭐 배울 거야?",
+    "en": "What are you going to learn next month?",
+    "hint": "be going to",
+    "coreEn": "What are you going to learn?",
+    "coreKr": "뭐 배울 거야?",
+    "coreNum": "020"
+  },
+  {
+    "num": "021-1",
+    "kr": "걔네들은 뭐 버릴 거래?",
+    "en": "What are they going to throw away?",
+    "hint": "be going to",
+    "coreEn": "What are you going to throw away?",
+    "coreKr": "뭐 버릴 거야?",
+    "coreNum": "021"
+  },
+  {
+    "num": "021-2",
+    "kr": "뭐부터 버릴 거야?",
+    "en": "What are you going to throw away first?",
+    "hint": "be going to",
+    "coreEn": "What are you going to throw away?",
+    "coreKr": "뭐 버릴 거야?",
+    "coreNum": "021"
+  },
+  {
+    "num": "022-1",
+    "kr": "걔(여자)는 뭐 빌릴 거래?",
+    "en": "What is she going to borrow?",
+    "hint": "be going to",
+    "coreEn": "What are you going to borrow?",
+    "coreKr": "뭐 빌릴 거야?",
+    "coreNum": "022"
+  },
+  {
+    "num": "022-2",
+    "kr": "도서관에서 뭐 빌릴 거야?",
+    "en": "What are you going to borrow from the library?",
+    "hint": "be going to",
+    "coreEn": "What are you going to borrow?",
+    "coreKr": "뭐 빌릴 거야?",
+    "coreNum": "022"
+  },
+  {
+    "num": "023-1",
+    "kr": "걔(남자)는 뭐 심을 거래?",
+    "en": "What is he going to plant?",
+    "hint": "be going to",
+    "coreEn": "What are you going to plant?",
+    "coreKr": "뭐 심을 거야?",
+    "coreNum": "023"
+  },
+  {
+    "num": "023-2",
+    "kr": "화분에 뭐 심을 거야?",
+    "en": "What are you going to plant in the pot?",
+    "hint": "be going to",
+    "coreEn": "What are you going to plant?",
+    "coreKr": "뭐 심을 거야?",
+    "coreNum": "023"
+  },
+  {
+    "num": "024-1",
+    "kr": "걔네들은 누구랑 얘기할 거래?",
+    "en": "Who are they going to talk to?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to talk to?",
+    "coreKr": "누구랑 얘기할 거야?",
+    "coreNum": "024"
+  },
+  {
+    "num": "024-2",
+    "kr": "회의 끝나고 누구랑 얘기할 거야?",
+    "en": "Who are you going to talk to after the meeting?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to talk to?",
+    "coreKr": "누구랑 얘기할 거야?",
+    "coreNum": "024"
+  },
+  {
+    "num": "025-1",
+    "kr": "걔(여자)는 누구 기다릴 거래?",
+    "en": "Who is she going to wait for?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to wait for?",
+    "coreKr": "누구 기다릴 거야?",
+    "coreNum": "025"
+  },
+  {
+    "num": "025-2",
+    "kr": "입구에서 누구 기다릴 거야?",
+    "en": "Who are you going to wait for at the entrance?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to wait for?",
+    "coreKr": "누구 기다릴 거야?",
+    "coreNum": "025"
+  },
+  {
+    "num": "026-1",
+    "kr": "걔(남자)는 누구 만날 거래?",
+    "en": "Who is he going to meet?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to meet?",
+    "coreKr": "누구 만날 거야?",
+    "coreNum": "026"
+  },
+  {
+    "num": "026-2",
+    "kr": "주말에 누구 만날 거야?",
+    "en": "Who are you going to meet this weekend?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to meet?",
+    "coreKr": "누구 만날 거야?",
+    "coreNum": "026"
+  },
+  {
+    "num": "027-1",
+    "kr": "걔네들은 누구한테 문자 보낼 거래?",
+    "en": "Who are they going to text?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to text?",
+    "coreKr": "누구한테 문자 보낼 거야?",
+    "coreNum": "027"
+  },
+  {
+    "num": "027-2",
+    "kr": "누구한테 먼저 문자 보낼 거야?",
+    "en": "Who are you going to text first?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to text?",
+    "coreKr": "누구한테 문자 보낼 거야?",
+    "coreNum": "027"
+  },
+  {
+    "num": "028-1",
+    "kr": "걔(여자)는 누구 도와줄 거래?",
+    "en": "Who is she going to help?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to help?",
+    "coreKr": "누구 도와줄 거야?",
+    "coreNum": "028"
+  },
+  {
+    "num": "028-2",
+    "kr": "오늘 누구 도와줄 거야?",
+    "en": "Who are you going to help today?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to help?",
+    "coreKr": "누구 도와줄 거야?",
+    "coreNum": "028"
+  },
+  {
+    "num": "029-1",
+    "kr": "걔(남자)는 누구랑 상담할 거래?",
+    "en": "Who is he going to consult?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to consult?",
+    "coreKr": "누구랑 상담할 거야?",
+    "coreNum": "029"
+  },
+  {
+    "num": "029-2",
+    "kr": "이 문제로 누구랑 상담할 거야?",
+    "en": "Who are you going to consult about this?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to consult?",
+    "coreKr": "누구랑 상담할 거야?",
+    "coreNum": "029"
+  },
+  {
+    "num": "030-1",
+    "kr": "걔네들은 누구 데리러 갈 거래?",
+    "en": "Who are they going to pick up?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to pick up?",
+    "coreKr": "누구 데리러 갈 거야?",
+    "coreNum": "030"
+  },
+  {
+    "num": "030-2",
+    "kr": "공항에 누구 데리러 갈 거야?",
+    "en": "Who are you going to pick up at the airport?",
+    "hint": "be going to",
+    "coreEn": "Who are you going to pick up?",
+    "coreKr": "누구 데리러 갈 거야?",
+    "coreNum": "030"
+  }
+];
+
+let contentMode='core',orderMode='ordered',studySequence=[],currentIdx=0,isRevealed=false,isAutoMode=false,autoGaugeTimer=null;
+const KR_THINK_TIME=5000,EN_CONFIRM_TIME=2500;
+const bannerMsgs=[{icon:'🔥',text:'하루 1분 투자! 실전 패턴 Pop!'},{icon:'🎬',text:'미드 보면서 실전 영어 패턴도 Pop!'}];
+let currentBannerIdx=0;
+function injectBanners(){
+  const t=document.getElementById('banner-template').content;
+  ['setup-banner-area','study-banner-area','finish-banner-area'].forEach(id=>{const a=document.getElementById(id);if(a)a.appendChild(t.cloneNode(true));});
+}
+function rotateBanners(){
+  currentBannerIdx=(currentBannerIdx+1)%bannerMsgs.length;const m=bannerMsgs[currentBannerIdx];
+  document.querySelectorAll('.promo-banner').forEach(b=>{const i=b.querySelector('.banner-inner');if(!i)return;i.style.opacity=0;i.style.transform='translateY(3px)';setTimeout(()=>{b.querySelector('.banner-icon').innerText=m.icon;b.querySelector('.banner-title').innerText=m.text;i.style.opacity=1;i.style.transform='translateY(0)';},500);});
+}
+function selectContentMode(m){contentMode=m;updateSelections();}
+function selectOrderMode(m){orderMode=m;updateSelections();}
+function updateSelections(){
+  [['core','tab-core',contentMode],['applied','tab-applied',contentMode],['ordered','tab-ordered',orderMode],['random','tab-random',orderMode]].forEach(([v,id,s])=>{
+    document.getElementById(id).className=v===s?'py-3 rounded-xl font-black text-xs transition-all mode-btn-active shadow-sm':'py-3 rounded-xl font-bold text-xs text-slate-500 transition-all';
+  });
+  document.getElementById('mode-desc').innerText=`${contentMode==='core'?'핵심 문장 30개':'응용 문장 60개'}를 ${orderMode==='ordered'?'순서대로':'중복 없이 랜덤으로'} 연습합니다.`;
+}
+function toggleAutoMode(){
+  isAutoMode=!isAutoMode;const b=document.getElementById('auto-mode-btn');
+  b.innerHTML=isAutoMode?'🟠 자동 재생 ON':'⚪ 자동 재생 OFF';
+  b.className=`w-full py-4 rounded-2xl border-2 font-bold flex items-center justify-center gap-2 transition-all ${isAutoMode?'auto-active':'border-slate-100 text-slate-600'}`;
+}
+function switchModeInGame(){isAutoMode=!isAutoMode;updateInGameModeUI();if(isAutoMode)runAutoGauge(isRevealed?EN_CONFIRM_TIME:KR_THINK_TIME);else stopAutoGauge();}
+function updateInGameModeUI(){
+  const s=document.getElementById('mode-status'),b=document.getElementById('mode-switch-btn');
+  s.innerText=isAutoMode?'자동':'수동';
+  s.className=isAutoMode?'text-[9px] font-black px-2 py-0.5 rounded-full bg-orange-100 text-orange-600':'text-[9px] font-black px-2 py-0.5 rounded-full bg-slate-50 text-slate-300';
+  b.innerText=isAutoMode?'수동 전환':'자동 전환';
+}
+function runAutoGauge(duration){
+  stopAutoGauge();if(!isAutoMode)return;
+  const c=document.getElementById('timer-gauge-container'),bar=document.getElementById('timer-gauge-bar');
+  c.classList.remove('hidden');bar.style.transition='none';bar.style.width='100%';const start=Date.now();
+  requestAnimationFrame(()=>bar.style.transition='width 50ms linear');
+  autoGaugeTimer=setInterval(()=>{const left=Math.max(0,duration-(Date.now()-start));bar.style.width=`${left/duration*100}%`;if(left<=0){stopAutoGauge();handleAction();}},50);
+}
+function stopAutoGauge(){
+  if(autoGaugeTimer){clearInterval(autoGaugeTimer);autoGaugeTimer=null;}
+  const c=document.getElementById('timer-gauge-container'),b=document.getElementById('timer-gauge-bar');if(c)c.classList.add('hidden');if(b)b.style.width='100%';
+}
+function shuffleArray(a){const c=[...a];for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]];}return c;}
+function startStudy(){
+  const source=contentMode==='core'?coreData:appliedData;studySequence=orderMode==='random'?shuffleArray(source):[...source];currentIdx=0;
+  document.getElementById('badge-playmode').innerText=`${contentMode==='core'?'핵심':'응용'} · ${orderMode==='ordered'?'순서':'랜덤'}`;
+  document.getElementById('setup-screen').classList.add('hidden');document.getElementById('study-screen').classList.remove('hidden');
+  initProgressControl();updateInGameModeUI();render();
+}
+function render(){
+  stopAutoGauge();const item=studySequence[currentIdx],pb=document.getElementById('prev-item-box');
+  if(currentIdx>0){const p=studySequence[currentIdx-1];document.getElementById('prev-kr').innerText='직전: '+p.kr;document.getElementById('prev-en').innerText=contentMode==='applied'?p.en:'';document.getElementById('prev-en').classList.toggle('hidden',contentMode==='core');pb.classList.remove('opacity-0');pb.classList.add('opacity-40');}
+  else{pb.classList.add('opacity-0');pb.classList.remove('opacity-40');document.getElementById('prev-en').classList.toggle('hidden',contentMode==='core');}
+  document.getElementById('sentence-number').innerText=`${item.num} · ${currentIdx+1}/${studySequence.length}`;
+  document.getElementById('kr-box').innerText=item.kr;document.getElementById('modal-hint').innerText=item.hint;document.getElementById('en-text').innerText=item.en;
+  document.getElementById('answer-note').classList.toggle('hidden',contentMode==='core');
+  document.getElementById('progress-text').innerText=`Step ${currentIdx+1} / ${studySequence.length}`;
+  document.getElementById('progress-bar').style.width=`${studySequence.length<=1?100:currentIdx/(studySequence.length-1)*100}%`;
+  document.getElementById('en-box').className='answer-hidden transition-all duration-500 w-full text-center';
+  document.getElementById('main-btn').innerText='정답 확인';setHideButtonState(false);isRevealed=false;
+  const prev=document.getElementById('prev-btn');prev.classList.toggle('text-slate-300',currentIdx===0);prev.classList.toggle('text-slate-500',currentIdx>0);prev.classList.toggle('opacity-40',currentIdx===0);prev.classList.toggle('pointer-events-none',currentIdx===0);
+  if(isAutoMode)runAutoGauge(KR_THINK_TIME);
+}
+function handleAction(){
+  stopAutoGauge();
+  if(!isRevealed){document.getElementById('en-box').className='answer-visible transition-all duration-500 w-full text-center';document.getElementById('main-btn').innerText='다음 문제';setHideButtonState(true);isRevealed=true;if(isAutoMode)runAutoGauge(EN_CONFIRM_TIME);}
+  else{currentIdx++;if(currentIdx<studySequence.length)render();else finishStudy();}
+}
+function setHideButtonState(available){
+  const b=document.getElementById('hide-answer-btn');b.classList.toggle('is-available',available);b.classList.toggle('is-unavailable',!available);b.setAttribute('aria-disabled',String(!available));
+}
+function hideAnswer(){
+  if(!isRevealed)return;stopAutoGauge();document.getElementById('en-box').className='answer-hidden transition-all duration-500 w-full text-center';
+  document.getElementById('main-btn').innerText='정답 확인';setHideButtonState(false);isRevealed=false;if(isAutoMode)runAutoGauge(KR_THINK_TIME);
+}
+function prevStep(){if(currentIdx>0){currentIdx--;render();}}
+function initProgressControl(){
+  const c=document.getElementById('progress-container');
+  const seek=e=>{const r=c.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left,p=Math.max(0,Math.min(1,x/r.width)),n=Math.round(p*(studySequence.length-1));if(n!==currentIdx){currentIdx=n;render();}};
+  c.onmousedown=e=>{seek(e);const move=m=>seek(m),up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);};document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);};
+  c.ontouchstart=e=>{seek(e);const move=m=>{m.preventDefault();seek(m);},up=()=>{document.removeEventListener('touchmove',move);document.removeEventListener('touchend',up);};document.addEventListener('touchmove',move,{passive:false});document.addEventListener('touchend',up);};
+}
+function finishStudy(){
+  stopAutoGauge();document.getElementById('finish-ui').classList.remove('hidden');document.getElementById('prev-item-box').classList.add('hidden');
+  document.getElementById('study-banner-area').style.display='none';document.getElementById('control-panel').style.display='none';
+  document.getElementById('finish-summary').innerText=`${studySequence.length}개 드릴을 모두 마쳤습니다. 수고하셨습니다!`;
+  document.getElementById('cal-confirm-btn').onclick=()=>{
+    const days=prompt('며칠 뒤에 복습 알림을 예약할까요? (1~30)','1');if(!days)return;
+    const n=Math.max(1,Math.min(30,parseInt(days)||1)),d=new Date();d.setDate(d.getDate()+n);
+    const date=d.toISOString().replace(/-|:|\\.\\d+/g,'').slice(0,8);
+    const title=encodeURIComponent(`[복습] Next 7강 2교시 Question Drill (${contentMode==='core'?'핵심':'응용'} · ${orderMode==='ordered'?'순서':'랜덤'} 모드)`);
+    const details=encodeURIComponent(`Next 7강 2교시 What / Who 목적어 의문문 (미래형) 드릴 복습하기!\\n\\n🔗 주소: ${location.href}`);
+    location.href=`https://www.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&dates=${date}T090000/${date}T100000`;
+  };
+}
+window.onload=()=>{injectBanners();setInterval(rotateBanners,4000);};
+</script>
+</body>
+</html>
